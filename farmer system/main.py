@@ -1,17 +1,30 @@
+import hmac
+import os
+
 from flask import Flask,render_template,request,session,redirect,url_for,flash
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash,check_password_hash
 from flask_login import login_user,logout_user,login_manager,LoginManager
 from flask_login import login_required,current_user
-import pymysql
-pymysql.install_as_MySQLdb()
 
 
-# MY db connection
-local_server= True
 app = Flask(__name__)
-app.secret_key='mahin'
+production = os.environ.get("APP_ENV", "development").lower() == "production"
+secret_key = os.environ.get("SECRET_KEY")
+database_url = os.environ.get("DATABASE_URL")
+
+if production and not secret_key:
+    raise RuntimeError("Set SECRET_KEY before starting in production.")
+if production and not database_url:
+    raise RuntimeError("Set DATABASE_URL to the production MySQL database before starting.")
+
+app.secret_key = secret_key or "local-development-only-change-before-deploying"
+database_url = database_url or "sqlite:///farmers.db"
+if database_url.startswith("mysql://"):
+    database_url = database_url.replace("mysql://", "mysql+pymysql://", 1)
+app.config["SQLALCHEMY_DATABASE_URI"] = database_url
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 
 
 # this is for getting unique user access
@@ -22,9 +35,19 @@ login_manager.login_view='login'
 def load_user(user_id):
     return User.query.get(int(user_id))
 
-# app.config['SQLALCHEMY_DATABASE_URL']='mysql://username:password@localhost/databas_table_name'
-app.config['SQLALCHEMY_DATABASE_URI']='mysql://root:bits@localhost/farmers'
 db=SQLAlchemy(app)
+
+
+@app.cli.command("init-db")
+def init_db():
+    """Create the tables and seed the farm types used by the registration form."""
+    db.create_all()
+    if Farming.query.count() == 0:
+        db.session.add_all(
+            Farming(farmingtype=name)
+            for name in ("Crop Farming", "Dairy Farming", "Poultry Farming", "Fish Farming")
+        )
+        db.session.commit()
 
 # here we will create db models that is tables
 class Test(db.Model):
@@ -177,17 +200,19 @@ def signup():
         username=request.form.get('username')
         email=request.form.get('email')
         password=request.form.get('password')
-        print(username,email,password)
+        if not username or not email or not password or len(password) < 8:
+            flash("Enter a username, email, and password with at least 8 characters.", "warning")
+            return render_template('signup.html')
+        username = username.strip()
+        email = email.strip().lower()
         user=User.query.filter_by(email=email).first()
         if user:
             flash("Email Already Exist","warning")
             return render_template('/signup.html')
-        # encpassword=generate_password_hash(password)
-
         # new_user=db.engine.execute(f"INSERT INTO `user` (`username`,`email`,`password`) VALUES ('{username}','{email}','{encpassword}')")
 
         # this is method 2 to save data in db
-        newuser=User(username=username,email=email,password=password)
+        newuser=User(username=username,email=email,password=generate_password_hash(password))
         db.session.add(newuser)
         db.session.commit()
         flash("Signup Succes Please Login","success")
@@ -200,11 +225,24 @@ def signup():
 @app.route('/login',methods=['POST','GET'])
 def login():
     if request.method == "POST":
-        email=request.form.get('email')
+        email=(request.form.get('email') or "").strip().lower()
         password=request.form.get('password')
         user=User.query.filter_by(email=email).first()
 
-        if user and user.password == password:
+        password_matches = False
+        if user:
+            try:
+                password_matches = check_password_hash(user.password, password or "")
+            except (TypeError, ValueError):
+                password_matches = False
+
+            # Upgrade accounts created by older versions that stored plaintext passwords.
+            if not password_matches and user.password and password and hmac.compare_digest(user.password, password):
+                user.password = generate_password_hash(password)
+                db.session.commit()
+                password_matches = True
+
+        if user and password_matches:
             login_user(user)
             flash("Login Success","primary")
             return redirect(url_for('index'))
@@ -252,4 +290,5 @@ def test():
         return 'My db is not Connected'
 
 
-app.run(debug=True)    
+if __name__ == "__main__":
+    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
