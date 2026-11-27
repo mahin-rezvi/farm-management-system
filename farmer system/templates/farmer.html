@@ -36,6 +36,7 @@ Register Farmers Details
       <div class="transparent-box">
 
         <form action="/register" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <div class="form-group">
             <label for="rollno">Farmer Name</label>
             <input type="text" class="form-control" name="farmername" id="farmername" required>

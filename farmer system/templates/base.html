@@ -64,7 +64,10 @@
 
     {% if current_user.is_authenticated  %}
           <li class="buy-tickets nav-menu-container "><a href="">Welcome {{current_user.username}}</a></li>
-            <li class="buy-tickets nav-menu-container"><a href="/logout">Logout</a></li>
+            <li class="buy-tickets nav-menu-container"><form action="{{ url_for('logout') }}" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-link text-white">Logout</button>
+            </form></li>
           {% else %}
           <li class="buy-tickets nav-menu-container"><a href="/signup">Sign Up</a></li>
         

@@ -54,7 +54,12 @@ Farmer Details
 
     <td><a href="/edit/{{post.rid}}"><button class="btn btn-success">Edit </button> </a> </td>
     
-    <td><a href="/delete/{{post.rid}}"><button onclick="return confirm('Are you sure to Delete data');" class="btn btn-success">Delete </button> </a> </td>
+    <td>
+      <form action="{{ url_for('delete', rid=post.rid) }}" method="post" onsubmit="return confirm('Delete this farmer record?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-success">Delete</button>
+      </form>
+    </td>
     <td><a href="/addagroproduct"><button class="btn btn-success">ADD </button> </a> </td>
     </tr>
 {% endfor %}

@@ -36,6 +36,7 @@
 <div class="col-md-4">
 
 <form action="/edit/{{posts.rid}}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <div class="form-group">
 
 <label for="rollno">Farmer Name</label>

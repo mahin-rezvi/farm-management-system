@@ -44,6 +44,7 @@ Signup
     {% endwith %}
 
     <form action="/signup" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-group mb-3">
         <label for="username">Username</label>
         <input type="text" class="form-control" name="username" id="username" required>
@@ -58,6 +59,12 @@ Signup
         <label for="exampleInputPassword1">Password</label>
         <input type="password" class="form-control" name="password" id="exampleInputPassword1" required>
       </div>
+      {% if config.FARM_SIGNUP_REQUIRED %}
+      <div class="form-group mb-3">
+        <label for="invite_code">Staff invitation code</label>
+        <input type="password" class="form-control" name="invite_code" id="invite_code" required>
+      </div>
+      {% endif %}
       <button type="submit" class="btn btn-success w-100">Sign Up</button>
     </form>
 
